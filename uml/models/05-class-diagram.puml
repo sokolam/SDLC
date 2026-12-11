@@ -1,0 +1,143 @@
+@startuml
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam dpi 140
+skinparam nodesep 20
+skinparam ranksep 30
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #222222
+skinparam BorderColor #222222
+skinparam NoteBackgroundColor #F8F9FA
+skinparam NoteBorderColor #666666
+
+skinparam classAttributeIconSize 0
+top to bottom direction
+
+package "BudgetCore :: Domain" {
+  class Money <<value object>> {
+    - amountMinor : int64_t
+    - currencyCode : std::string
+    + Money(minor : int64_t, code : string)
+    + add(other : Money) : Money
+    + subtract(other : Money) : Money
+    + toFormattedString() : std::string
+  }
+
+  class Account {
+    - id : int64_t
+    - name : std::string
+    - type : AccountType
+    - currency : std::string
+    - initialBalance : Money
+    - archived : bool
+    + archive() : void
+  }
+
+  class Category {
+    - id : int64_t
+    - name : std::string
+    - kind : CategoryKind
+    - colorHex : std::string
+    - keywords : std::vector<std::string>
+    + matchesText(text : string) : bool
+  }
+
+  class Transaction {
+    - id : int64_t
+    - kind : TransactionKind
+    - amount : Money
+    - baseAmount : Money
+    - date : Date
+    - comment : std::string
+    + validate() : bool
+  }
+
+  class BudgetLimit {
+    - id : int64_t
+    - periodStart : Date
+    - periodEnd : Date
+    - limitAmount : Money
+    - warnThresholdPct : int
+    + computeUsageRatio(spent : Money) : double
+  }
+
+  class ForecastResult <<value object>> {
+    + dailyAllowance : Money
+    + exhaustionDate : std::optional<Date>
+    + status : LimitStatus
+    + usagePercent : double
+  }
+}
+
+package "BudgetCore :: Services & Ports" {
+  interface ITransactionRepository {
+    + save(tx : Transaction) : int64_t
+    + update(tx : Transaction) : void
+    + remove(id : int64_t) : void
+    + findByFilter(f : TxFilter) : vector<Tx>
+    + sumSpent(catId, from, to) : Money
+  }
+
+  interface ILimitRepository {
+    + save(lim : BudgetLimit) : int64_t
+    + findActive(date : Date) : vector<BudgetLimit>
+  }
+
+  interface IExchangeRateProvider {
+    + getRate(code, date) : optional<Rate>
+  }
+
+  class BudgetForecastEngine {
+    + evaluate(limit, spent, today) : ForecastResult
+    + calcDailyLimit(remaining : Money, daysLeft : int) : Money
+  }
+
+  class CategorySuggester {
+    + suggest(comment, categories) : optional<int64_t>
+  }
+
+  class TransactionAppService {
+    - txRepo : ITransactionRepository&
+    - limRepo : ILimitRepository&
+    - rateProvider : IExchangeRateProvider&
+    - forecastEngine : BudgetForecastEngine
+    + addExpense(dto : ExpenseDto) : SaveResult
+    + addIncome(dto : IncomeDto) : int64_t
+    + transfer(dto : TransferDto) : int64_t
+  }
+}
+
+package "Infrastructure" {
+  class SqliteTransactionRepository {
+    - db : SqliteConnection&
+    + save(tx : Transaction) : int64_t
+    + findByFilter(f : TxFilter) : vector<Tx>
+  }
+
+  class NbrbRateClient {
+    - baseUrl : std::string
+    - cache : SqliteRateCache&
+    + getRate(code, date) : optional<Rate>
+  }
+}
+
+Transaction *-- "2" Money : содержит
+Account *-- "1" Money
+BudgetLimit *-- "1" Money
+Account "1" o-- "0..*" Transaction : account_id
+Category "0..1" o-- "0..*" Transaction : category_id
+Category "0..1" -- "0..*" BudgetLimit : ограничивает
+
+TransactionAppService --> ITransactionRepository
+TransactionAppService --> ILimitRepository
+TransactionAppService --> IExchangeRateProvider
+TransactionAppService --> BudgetForecastEngine
+TransactionAppService ..> CategorySuggester : uses
+BudgetForecastEngine ..> ForecastResult : creates
+
+SqliteTransactionRepository ..|> ITransactionRepository
+NbrbRateClient ..|> IExchangeRateProvider
+@enduml
