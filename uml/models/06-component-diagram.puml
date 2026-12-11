@@ -1,0 +1,59 @@
+@startuml
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam dpi 180
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #222222
+skinparam BorderColor #222222
+skinparam NoteBackgroundColor #F8F9FA
+skinparam NoteBorderColor #666666
+
+top to bottom direction
+skinparam componentStyle uml2
+
+package "BudgetTrack Desktop Application" {
+  component "BudgetTrack.UI\n(Qt 6 Widgets / Charts)" as UI
+  interface "IAppCommands" as IApp
+  component "BudgetTrack.Application\n(Use-Case Services)" as App
+
+  interface "IForecastEngine" as IFore
+  interface "IRepositories" as IRepo
+  interface "ICsvExchange" as ICsv
+  interface "ICryptoProvider" as ICryp
+  interface "IRateProvider" as IRate
+
+  component "BudgetTrack.Core\n(Pure C++20 Domain)" as Core
+  component "BudgetTrack.Persistence\n(SQLite3 / WAL)" as Persist
+  component "BudgetTrack.Exchange\n(CSV & Backup)" as Exch
+  component "BudgetTrack.Crypto\n(Argon2id / AES-256-GCM)" as Crypto
+  component "BudgetTrack.Network\n(Qt Network NBRB)" as Net
+}
+
+database "Локальная БД SQLite\nbudget.db" as DB
+cloud "API НБ РБ\n(api.nbrb.by, HTTPS)" as NBRB
+
+UI -down-( IApp
+IApp -down- App
+
+App -down-( IFore
+IFore -down- Core
+
+App -down-( IRepo
+IRepo -down- Persist
+
+App -down-( ICsv
+ICsv -down- Exch
+
+App -down-( ICryp
+Exch -right-( ICryp
+ICryp -down- Crypto
+
+App -down-( IRate
+IRate -down- Net
+
+Persist -down-> DB : SQL / WAL
+Net -down..> NBRB : REST JSON\n(опционально)
+@enduml

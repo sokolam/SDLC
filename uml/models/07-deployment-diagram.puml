@@ -1,0 +1,49 @@
+@startuml
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam dpi 150
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #222222
+skinparam BorderColor #222222
+skinparam NoteBackgroundColor #F8F9FA
+skinparam NoteBorderColor #666666
+
+top to bottom direction
+
+node "Рабочая станция пользователя <<device>>\nWindows 10 / 11 (x64)" as PC {
+  node "Исполняемая среда <<executionEnvironment>>\nC++20 / Qt 6.x" as Env {
+    artifact "BudgetTrack.exe" as Exe
+    artifact "Qt6Core / Widgets / Charts / Network (.dll)" as QtDll
+    artifact "sqlite3.dll" as SqlDll
+    artifact "libsodium.dll" as CrypDll
+    Exe -down..> QtDll : <<use>>
+    Exe -down..> SqlDll : <<use>>
+    Exe -down..> CrypDll : <<use>>
+  }
+
+  
+    node "Профиль пользователя ОС\n%APPDATA%\\BudgetTrack\\" as DataDir {
+      artifact "budget.db (+ .db-wal, .db-shm)" as DbFile
+      artifact "settings.json / pin.hash" as CfgFile
+      artifact "logs\\app.log" as LogFile
+    }
+
+    node "Пользовательский каталог\n(Документы / USB)" as UserDir {
+      artifact "export_YYYY-MM.csv" as CsvFile
+      artifact "backup_YYYY-MM-DD.btbak\n(AES-256-GCM)" as BakFile
+    }
+
+
+  Env -down-> DataDir : Локальный I/O (SQLite WAL, логи)
+  Env -down-> UserDir : Экспорт/импорт CSV и бэкапы
+}
+
+node "Сервер НБ РБ <<external node>>\napi.nbrb.by" as NBRB {
+  artifact "REST API курсов валют (/exrates/rates)" as Api
+}
+
+PC -down..> NBRB : <<HTTPS / TLS 1.3>> Опциональный запрос курсов (офлайн-устойчиво)
+@enduml
