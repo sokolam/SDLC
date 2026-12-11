@@ -1,0 +1,70 @@
+@startuml
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam dpi 180
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #222222
+skinparam BorderColor #222222
+skinparam NoteBackgroundColor #F8F9FA
+skinparam NoteBorderColor #666666
+
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Пользователь" as User
+actor "API НБ РБ\n<<external system>>" as NBRB
+actor "Файловая система ОС\n<<external system>>" as FS
+
+rectangle "Система BudgetTrack" {
+  package "Учёт операций и счетов" {
+    usecase "UC-01: Управление счетами\n(REQ-FUNC-001)" as UC1
+    usecase "UC-02: Добавление расхода\n(REQ-FUNC-002)" as UC2
+    usecase "UC-03: Добавление дохода\n(REQ-FUNC-003)" as UC3
+    usecase "UC-04: Перевод между счетами\n(REQ-FUNC-004)" as UC4
+    usecase "UC-05: Редактирование и удаление\nоперации (REQ-FUNC-005)" as UC5
+    usecase "UC-06: Подсказка категории\n(REQ-FUNC-007)" as UC6
+    usecase "UC-07: Поиск и фильтрация\nопераций (REQ-FUNC-008)" as UC7
+    usecase "UC-08: Регулярные операции\n(REQ-FUNC-016-2)" as UC8
+  }
+
+  package "Лимиты, прогноз и аналитика" {
+    usecase "UC-09: Настройка лимитов и периода\n(REQ-FUNC-009-2, 018, 019)" as UC9
+    usecase "UC-10: Расчёт дневного лимита\nи прогноза исчерпания\n(REQ-FUNC-011-3, 012)" as UC10
+    usecase "UC-11: Предупреждение о лимите\n(REQ-FUNC-010-3)" as UC11
+    usecase "UC-12: Просмотр сводки и диаграмм\n(REQ-FUNC-013-2, 014, 015)" as UC12
+  }
+
+  package "Валюты, безопасность и обмен" {
+    usecase "UC-13: Конвертация по курсу НБ РБ\n(REQ-INT-002-2, FUNC-017-2)" as UC13
+    usecase "UC-14: Вход по PIN и восстановление\n(REQ-SEC-001-2, 004)" as UC14
+    usecase "UC-15: Экспорт и импорт CSV\n(REQ-FUNC-020)" as UC15
+    usecase "UC-16: Шифрованный бэкап\nи восстановление (REQ-FUNC-021, SEC-003)" as UC16
+  }
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC7
+User --> UC8
+User --> UC9
+User --> UC12
+User --> UC14
+User --> UC15
+User --> UC16
+
+UC2 ..> UC6 : <<extend>>
+UC2 ..> UC10 : <<include>>
+UC2 ..> UC13 : <<extend>>
+UC10 ..> UC11 : <<extend>>
+UC12 ..> UC10 : <<include>>
+
+UC13 --> NBRB
+UC15 --> FS
+UC16 --> FS
+@enduml

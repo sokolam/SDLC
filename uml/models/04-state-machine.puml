@@ -1,0 +1,38 @@
+@startuml
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam dpi 180
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #222222
+skinparam BorderColor #222222
+skinparam NoteBackgroundColor #F8F9FA
+skinparam NoteBorderColor #666666
+
+[*] --> NotConfigured : Категория создана
+
+state "Не задан\n(NotConfigured)" as NotConfigured
+state "Активный бюджетный период" as Active {
+  [*] --> Normal
+  state "В норме\n(Normal)" as Normal : Расход < 80% лимита\nОтображается дневной лимит
+  state "Предупреждение\n(Warning)" as Warning : 80% <= Расход < 100%\nПоказ предупреждения и даты исчерпания
+  state "Превышен\n(Exceeded)" as Exceeded : Расход >= 100%\nИндикация перерасхода
+
+  Normal --> Warning : addExpense() [ratio >= 0.80 && ratio < 1.0]
+  Normal --> Exceeded : addExpense() [ratio >= 1.0]
+  Warning --> Exceeded : addExpense() [ratio >= 1.0]
+  Warning --> Normal : deleteOrEditTx() / increaseLimit() [ratio < 0.80]
+  Exceeded --> Warning : deleteOrEditTx() / increaseLimit() [0.80 <= ratio < 1.0]
+  Exceeded --> Normal : deleteOrEditTx() / increaseLimit() [ratio < 0.80]
+}
+
+state "Период завершён\n(Archived)" as Archived : Только чтение для истории\nи сравнения периодов
+
+NotConfigured --> Active : setLimit(amount > 0, period)
+Active --> NotConfigured : removeLimit()
+Active --> Archived : periodEndReached() [today > periodEnd]
+Archived --> Active : startNextPeriod(copyLimits=true)
+Archived --> [*] : Категория удалена
+@enduml

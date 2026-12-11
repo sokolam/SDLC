@@ -1,0 +1,73 @@
+@startuml
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam dpi 150
+skinparam wrapWidth 190
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #222222
+skinparam BorderColor #222222
+skinparam NoteBackgroundColor #F8F9FA
+skinparam NoteBorderColor #666666
+
+|Пользователь|
+start
+:Открыть форму добавления расхода;
+:Ввести сумму, счёт и комментарий;
+
+|UI (Qt 6)|
+:Передать комментарий в подсказчик;
+
+|BudgetCore|
+:Подобрать категорию по ключевым словам;
+
+|UI (Qt 6)|
+:Отобразить предложенную категорию;
+
+|Пользователь|
+:Подтвердить или изменить категорию\nи нажать «Сохранить»;
+
+|UI (Qt 6)|
+:Валидировать поля формы;
+if (Данные корректны?) then (нет)
+  :Показать сообщение об ошибке ввода;
+else (да)
+  |BudgetCore|
+  if (Валюта операции != базовая?) then (да)
+    :Запросить курс в локальном кеше;
+    if (Курс найден в кеше?) then (нет)
+      |SQLite / API НБ РБ|
+      :Выполнить HTTPS-запрос к API НБ РБ;
+      if (API доступен?) then (да)
+        :Сохранить курс в таблицу exchange_rates;
+      else (нет)
+        |BudgetCore|
+        :Использовать последний сохранённый курс\nили запросить ввод вручную;
+      endif
+    else (да)
+    endif
+    |BudgetCore|
+    :Пересчитать сумму в базовую валюту (int64);
+  else (нет)
+  endif
+
+  |SQLite / API НБ РБ|
+  :Выполнить транзакцию INSERT в transactions;
+
+  |BudgetCore|
+  :Пересчитать потраченную сумму по категории\nи общему бюджету за период;
+  :Вычислить рекомендуемую дневную сумму\nи прогнозную дату исчерпания лимита;
+
+  |UI (Qt 6)|
+  if (Достигнут порог >= 80% или превышение?) then (да)
+    :Показать предупреждение о лимите\nи прогнозную дату исчерпания;
+  else (нет)
+    :Обновить сводку «Обзор» и список операций;
+  endif
+endif
+
+|Пользователь|
+stop
+@enduml

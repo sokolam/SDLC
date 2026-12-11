@@ -1,0 +1,67 @@
+@startuml
+
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam dpi 180
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #222222
+skinparam BorderColor #222222
+skinparam NoteBackgroundColor #F8F9FA
+skinparam NoteBorderColor #666666
+
+actor "Пользователь" as User
+participant "ExpenseDialog\n<<boundary>>" as Dialog
+participant "TransactionAppService\n<<control>>" as Service
+participant "CategorySuggester\n<<control>>" as Suggester
+participant "BudgetForecastEngine\n<<control>>" as Forecast
+participant "SqliteTransactionRepo\n<<entity>>" as TxRepo
+participant "SqliteLimitRepo\n<<entity>>" as LimRepo
+
+User -> Dialog : Ввод комментария («Кофе»)
+activate Dialog
+Dialog -> Suggester : suggest("Кофе")
+activate Suggester
+Suggester --> Dialog : Category("Кафе и рестораны")
+deactivate Suggester
+
+User -> Dialog : Ввод суммы 12.50 BYN, нажатие «Сохранить»
+Dialog -> Service : createExpense(ExpenseDto)
+activate Service
+
+create participant "draftTx : Transaction" as Draft
+Service -> Draft : new(amount=1250, catId, accId, date)
+Service -> Draft : validate()
+Draft --> Service : valid = true
+
+Service -> TxRepo : save(draftTx)
+activate TxRepo
+TxRepo --> Service : txId = 1042
+deactivate TxRepo
+destroy Draft
+
+Service -> LimRepo : findActiveLimits(catId, date)
+activate LimRepo
+LimRepo --> Service : [catLimit, totalLimit]
+deactivate LimRepo
+
+loop Для каждого активного лимита
+  Service -> Forecast : evaluate(limit, spentMinor, today)
+  activate Forecast
+  Forecast --> Service : ForecastReport(dailyLimit, exhaustDate, level)
+  deactivate Forecast
+end
+
+Service --> Dialog : SaveResult(txId, reports)
+deactivate Service
+
+alt level == EXCEEDED
+  Dialog --> User : Красное уведомление «Лимит превышен»
+else level == WARNING (>= 80%)
+  Dialog --> User : Жёлтое предупреждение + прогноз даты исчерпания
+else level == OK
+  Dialog --> User : Обновление экрана «Обзор» (дневной лимит)
+end
+deactivate Dialog
+@enduml
